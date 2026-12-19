@@ -2,6 +2,7 @@ import os
 from dotenv import load_dotenv
 from google import genai
 from sentence_transformers import SentenceTransformer, CrossEncoder, util
+from pdf_loader import pdf_oku_ve_parcala  # <-- YENİ EKLENDİ
 
 # .env dosyasından GEMINI_API_KEY'i yükle
 load_dotenv()
@@ -12,30 +13,18 @@ print("Arama ve sıralama modelleri yükleniyor...")
 bi_encoder = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 reranker = CrossEncoder("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
 
-# Bilgi tabanı (Contextual Chunking uygulanmış halde)
-dokumanlar = [
-    "[İade_Prosedürü.pdf] Standart ürünlerde müşteriler teslimat tarihinden itibaren 14 gün içinde koşulsuz iade hakkına sahiptir.",
-    "[İade_Prosedürü.pdf] İade sürecinde kargo ücreti anlaşmalı kargo firması kullanıldığında şirketimiz tarafından karşılanır.",
-    "[İade_Prosedürü.pdf] Özel ölçü ile üretilmiş, kurulumu yapılmış veya ambalajı açılmış hijyen ürünlerinde iade kesinlikle kabul edilmez.",
-    "[İade_Prosedürü.pdf] Bu iade kuralları sadece bireysel alımlar için geçerlidir; kurumsal müşteriler için sözleşmedeki fesih maddesi uygulanır.",
-    "[Garanti_Koşulları.pdf] Standart elektronik ürünlerde garanti süresi fatura tarihinden itibaren 2 yıldır.",
-    "[Garanti_Koşulları.pdf] Kullanıcı hatası kaynaklı sıvı teması ve kırılma durumları garanti kapsamı dışındadır.",
-    "[Garanti_Koşulları.pdf] Garanti kapsamında servise gönderilen ürünlerin kargo ücreti müşteriye değil firmamıza aittir.",
-    "[Kargo_Teslimat.pdf] Hafta içi saat 15:00'e kadar verilen standart siparişler aynı gün kargoya teslim edilir.",
-    "[Kargo_Teslimat.pdf] Özel üretim siparişlerin teslimat süresi onaydan sonra ortalama 10 iş günüdür.",
-    "[İK_İzin_Yönetmeliği.pdf] 1 ila 5 yıl arası kıdeme sahip çalışanların yıllık ücretli izin süresi 14 iş günüdür.",
-    "[İK_İzin_Yönetmeliği.pdf] Evlilik izni nikah tarihinden itibaren 3 iş günü olarak ücretli şekilde kullandırılır.",
-    "[İK_İzin_Yönetmeliği.pdf] Yıllık izin talepleri en az 7 gün önceden İK portalı üzerinden yönetici onayına sunulmalıdır.",
-    "[IT_Güvenlik.pdf] Şirket VPN şifreleri her 90 günde bir değiştirilmeli ve en az 12 karakterden oluşmalıdır.",
-    "[IT_Güvenlik.pdf] Müşteri kişisel verilerinin yer aldığı dosyalar kesinlikle kişisel USB belleklere kopyalanamaz.",
-    "[Fatura_Ödeme.pdf] Kurumsal alımlarda vade süresi fatura kesim tarihinden itibaren 30 takvim günüdür.",
-]
+# Bilgi tabanını gerçek PDF dosyalarından otomatik yükle
+dokumanlar = pdf_oku_ve_parcala("docs", chunk_size=400, overlap=80)
+if not dokumanlar:
+    raise ValueError("docs/ klasöründe okunacak PDF bulunamadı!")
+print(f"Toplam {len(dokumanlar)} parça indekslendi.")
+
 
 # Tüm dokümanları bir kere vektöre çevir
 doc_embeddings = bi_encoder.encode(dokumanlar, convert_to_tensor=True)
 
 
-def rag_soru_cevap(soru: str, retrieve_k: int = 15, final_k: int = 5):
+def rag_soru_cevap(soru: str, retrieve_k: int = 8, final_k: int = 3):
     # 1. AŞAMA: Bi-Encoder ile hızlı ön eleme
     soru_emb = bi_encoder.encode(soru, convert_to_tensor=True)
     skorlar = util.cos_sim(soru_emb, doc_embeddings)[0]
@@ -85,7 +74,7 @@ if __name__ == "__main__":
             continue
 
         cevap, kullanilan_parcalar = rag_soru_cevap(soru)
-        print("\n--- KULLANILAN TOP-5 PARÇA ---")
+        print("\n--- KULLANILAN TOP-3 PARÇA ---")
         for i, p in enumerate(kullanilan_parcalar, 1):
             print(f"{i}. {p}")
         print("\n--- ASİSTANIN CEVABI ---")
