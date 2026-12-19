@@ -35,7 +35,7 @@ dokumanlar = [
 doc_embeddings = bi_encoder.encode(dokumanlar, convert_to_tensor=True)
 
 
-def rag_soru_cevap(soru: str, retrieve_k: int = 8, final_k: int = 3):
+def rag_soru_cevap(soru: str, retrieve_k: int = 15, final_k: int = 5):
     # 1. AŞAMA: Bi-Encoder ile hızlı ön eleme
     soru_emb = bi_encoder.encode(soru, convert_to_tensor=True)
     skorlar = util.cos_sim(soru_emb, doc_embeddings)[0]
@@ -85,7 +85,7 @@ if __name__ == "__main__":
             continue
 
         cevap, kullanilan_parcalar = rag_soru_cevap(soru)
-        print("\n--- KULLANILAN TOP-3 PARÇA ---")
+        print("\n--- KULLANILAN TOP-5 PARÇA ---")
         for i, p in enumerate(kullanilan_parcalar, 1):
             print(f"{i}. {p}")
         print("\n--- ASİSTANIN CEVABI ---")
